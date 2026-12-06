@@ -2,52 +2,52 @@ import 'package:dcli/dcli.dart';
 import '../global_args.dart';
 
 void log(String message) {
-  final _message = Ansi.strip(message);
-  _logout(green(_message));
+  final text = Ansi.strip(message);
+  _logout(green(text));
 }
 
 void loginfo(String message) {
-  final _message = Ansi.strip(message);
-  _logout(blue(_message));
+  final text = Ansi.strip(message);
+  _logout(blue(text));
 }
 
 void logwarn(String message) {
-  final _message = Ansi.strip(message);
-  _logerr(orange(_message));
+  final text = Ansi.strip(message);
+  _logerr(orange(text));
 }
 
 void logerr(String message) {
-  final _message = Ansi.strip(message);
-  _logerr(red(_message));
+  final text = Ansi.strip(message);
+  _logerr(red(text));
 }
 
 void _logout(String message) {
   final args = ParsedArgs();
 
-  var _message = message;
+  var text = message;
   if (args.colour == false) {
-    _message = Ansi.strip(message);
+    text = Ansi.strip(message);
   }
 
   if (args.useLogfile) {
-    args.logfile.append(_message);
+    args.logfile.append(text);
   } else {
-    print(_message);
+    print(text);
   }
 }
 
 void _logerr(String message) {
   final args = ParsedArgs();
 
-  var _message = message;
+  var text = message;
   if (args.colour == false) {
-    _message = Ansi.strip(message);
+    text = Ansi.strip(message);
   }
 
   if (args.useLogfile) {
-    args.logfile.append(_message);
+    args.logfile.append(text);
   } else {
-    printerr(_message);
+    printerr(text);
   }
 }
 

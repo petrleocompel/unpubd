@@ -1,19 +1,37 @@
-# Start unpubd
+# Run a registry on this machine
+
+```sh
+dart pub global activate --source git https://github.com/petrleocompel/unpubd.git
+unpubd install
 unpubd up --detach
+unpubd doctor
+```
 
-# For users of the Dart SDK
+# Create a token and give it to dart pub
 
-### Run pub get
-unpub get
+```sh
+unpubd admin create-token --email you@example.com --name laptop
+dart pub token add http://localhost:4000
+```
 
-### Publish a packe to your local repository
-unpub publish
+# Publish a package
 
-# For users of the Flutter SDK
+In its `pubspec.yaml`:
 
-### Run pub get
-funpub get
+```yaml
+publish_to: http://localhost:4000
+```
 
-### Publish a packe to your local repository
-funpub publish
+```sh
+dart pub publish
+```
 
+# Resolve every package through the registry
+
+```sh
+unpub get      # dart pub get
+funpub get     # flutter pub get
+```
+
+Without the installer, with Docker Compose only:
+<https://petrleocompel.github.io/unpubd/quick-start>

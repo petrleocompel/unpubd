@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:args/command_runner.dart';
 import 'package:dcli/dcli.dart';
-import 'package:docker2/docker2.dart';
+
+import '../unpubd_paths.dart';
 import '../unpubd_settings.dart';
+import 'installed.dart';
 
 ///
 class DoctorCommand extends Command<void> {
@@ -9,19 +13,25 @@ class DoctorCommand extends Command<void> {
   DoctorCommand();
 
   @override
-  String get description => 'Displays the unpubd settings';
+  String get description => 'Displays the unpubd settings and status.';
 
   @override
   String get name => 'doctor';
 
   @override
-  void run() {
-    UnpubdSettings.load();
-    showContainerStatus('unpubd', 'noojee/unpubd:latest');
-    showContainerStatus('mongo', 'mongo:latest');
+  Future<void> run() async {
+    final s = requireInstalled();
+    print('Settings: ${UnpubdPaths().pathToSettingsDir}');
+    print('Images: ghcr.io/petrleocompel/unpubd:${s.imageTag}, '
+        'mongo:${s.mongoTag}');
+    print('Read access: ${s.readAccess}');
+    print('');
+    await compose(['ps', '--all']);
+    print('');
 
-    print('Connect to the unpubd web interface via: '
-        '${blue(UnpubdSettings().unpubUrl)}');
+    final ready = await _readiness(s.localUrl);
+    print('${s.localUrl}/readyz: ${ready ?? green('ready')}');
+    print('Connect to the unpubd web interface via: ${blue(s.publicUrl)}');
 
     if (Env().exists(UnpubdSettings.pubHostedUrlKey)) {
       print('${UnpubdSettings.pubHostedUrlKey}='
@@ -32,18 +42,22 @@ class DoctorCommand extends Command<void> {
     }
   }
 
-  void showContainerStatus(String containerName, String imageName) {
-    final container = Containers().findByName(containerName);
-    if (container != null) {
-      print('$containerName status: '
-          '${container.isRunning ? 'running' : 'stopped'}');
-    } else {
-      final image = Images().findByName(imageName);
-      if (image == null) {
-        print('$containerName status: not installed');
-      } else {
-        print('$containerName status: down');
-      }
+  /// Null when the server is ready, what is wrong otherwise.
+  Future<String?> _readiness(String url) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 5)
+      ..findProxy = (_) => 'DIRECT';
+    try {
+      final request = await client.getUrl(Uri.parse('$url/readyz'));
+      final response = await request.close();
+      await response.drain<void>();
+      return response.statusCode == HttpStatus.ok
+          ? null
+          : red('not ready (${response.statusCode})');
+    } on Exception catch (error) {
+      return red('not reachable ($error)');
+    } finally {
+      client.close(force: true);
     }
   }
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="unpubd">
+  <path fill="#13b9fd" d="M32 4 6 18l26 14 26-14z"/>
+  <path fill="#0175c2" d="M6 18v28l26 14V32z"/>
+  <path fill="#02569b" d="M58 18v28L32 60V32z"/>
+  <path fill="#fff" opacity=".9" d="m19 11 26 14v10l-6 3.2V28L13 14.2z"/>
+</svg>
