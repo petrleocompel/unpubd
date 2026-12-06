@@ -5,16 +5,14 @@ import 'dart:io';
 import 'package:dcli/dcli.dart';
 import 'package:unpubd/src/unpubd_settings.dart';
 
+/// `dart pub` against the registry `unpubd install` set up.
 void main(List<String> arguments) {
-  UnpubdSettings.load();
   if (!exists(UnpubdSettings.pathToSettings)) {
-    logerr(red('''You must run 'unpubd install' first.'''));
+    printerr(red("You must run 'unpubd install' first."));
     exit(1);
   }
+  final settings = UnpubdSettings.load();
 
-  env[UnpubdSettings.pubHostedUrlKey] =
-      'http://localhost:${UnpubdSettings().unpubPort}';
+  env[UnpubdSettings.pubHostedUrlKey] = settings.localUrl;
   DartSdk().runPub(args: arguments);
 }
-
-void logerr(String red) {}

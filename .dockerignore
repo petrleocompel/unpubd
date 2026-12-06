@@ -1,0 +1,5 @@
+**
+!pubspec.yaml
+!pubspec.lock
+!bin/unpubd_server.dart
+!lib/src/server/

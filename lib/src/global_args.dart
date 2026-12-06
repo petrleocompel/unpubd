@@ -6,10 +6,10 @@ import 'package:dcli/dcli.dart';
 import 'commands/config.dart';
 import 'commands/doctor.dart';
 import 'commands/down.dart';
+import 'commands/exec.dart';
 import 'commands/install.dart';
 import 'commands/pull.dart';
 import 'commands/reset.dart';
-import 'commands/run.dart';
 import 'commands/up.dart';
 import 'util/log.dart';
 import 'version/version.g.dart';
@@ -20,11 +20,12 @@ class ParsedArgs {
   factory ParsedArgs() => _self;
 
   ///
-  ParsedArgs.withArgs(this.args) : runner = CommandRunner<void>('upubd', '''
+  ParsedArgs.withArgs(this.args) : runner = CommandRunner<void>('unpubd', '''
 
-${orange('Unpub Daemon - a docker container for run unpub')}
+${orange('Unpub Daemon - runs the unpub registry and MongoDB with Docker')}
 
-You can alter the config by running 'unpubd config' or by modifying ~/.unpubd/unpubd.yaml''') {
+You can alter the config by running 'unpubd config' or by modifying
+~/.unpubd/unpubd.yaml. Further UNPUB_* settings go into ~/.unpubd/.env.''') {
     _self = this;
     build();
     parse();
@@ -42,18 +43,15 @@ You can alter the config by running 'unpubd config' or by modifying ~/.unpubd/un
   late final String logfile;
 
   void build() {
-    runner.argParser.addFlag('debug', help: 'Enable versbose logging');
+    runner.argParser.addFlag('debug', help: 'Enable verbose logging');
     runner.argParser.addFlag('colour',
         abbr: 'c',
         defaultsTo: true,
         help: 'Enabled colour coding of messages. You should disable colour '
             'when using the console to log.');
     runner.argParser.addOption('logfile',
-        abbr: 'l', help: 'If set all output is sent to the provided logifile');
-    runner.argParser.addFlag('quiet',
-        abbr: 'q',
-        help: "Don't output each directory scanned just "
-            'log the totals and errors.');
+        abbr: 'l', help: 'If set all output is sent to the provided logfile');
+    runner.argParser.addFlag('quiet', abbr: 'q', help: 'Output less.');
 
     runner.argParser
         .addFlag('version', help: 'Displays the unpubd version no. and exits.');
@@ -65,8 +63,11 @@ You can alter the config by running 'unpubd config' or by modifying ~/.unpubd/un
       ..addCommand(InstallCommand())
       ..addCommand(PullCommand())
       ..addCommand(ResetCommand())
-      ..addCommand(RunCommand())
-      ..addCommand(DoctorCommand());
+      ..addCommand(DoctorCommand())
+      ..addCommand(ExecCommand('admin',
+          'Manage users and tokens: runs "unpub admin" in the container.'))
+      ..addCommand(ExecCommand('migrate',
+          'Apply data migrations: runs "unpub migrate" in the container.'));
   }
 
   void parse() {
@@ -95,9 +96,9 @@ You can alter the config by running 'unpubd config' or by modifying ~/.unpubd/un
     exit(1);
   }
 
-  void run() {
+  Future<void> run() async {
     try {
-      runner.run(args);
+      await runner.run(args);
     } on FormatException catch (e) {
       logerr(red(e.message));
       showUsage();

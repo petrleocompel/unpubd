@@ -1,145 +1,112 @@
 import 'dart:math';
 
 import 'package:dcli/dcli.dart';
-import 'package:meta/meta.dart';
-import 'package:path/path.dart';
 import 'package:settings_yaml/settings_yaml.dart';
-import 'package:yaml/yaml.dart';
 
 import 'unpubd_paths.dart';
-import 'util/log.dart';
 
+/// The answers `unpubd install` and `unpubd config` keep in `unpubd.yaml`.
 class UnpubdSettings {
+  UnpubdSettings._(this.settings, {required this.isUpgrade});
+
   factory UnpubdSettings() => _self!;
 
-  ///
-  factory UnpubdSettings.load({bool showWarnings = false}) {
-    if (_self != null) {
-      return _self!;
-    }
-
-    try {
-      final settings = SettingsYaml.load(pathToSettings: pathToSettings);
-      _self =
-          UnpubdSettings.loadFromSettings(settings, showWarnings: showWarnings);
-      return _self!;
-    } on YamlException catch (e) {
-      logerr(red('Failed to load rules from $pathToSettings'));
-      logerr(red(e.toString()));
-      rethrow;
-    } on RulesException catch (e) {
-      logerr(red('Failed to load rules from $pathToSettings'));
-      logerr(red(e.message));
-      rethrow;
-    }
+  /// Loads the settings, or starts empty ones when the file does not exist.
+  factory UnpubdSettings.load() {
+    if (_self != null) return _self!;
+    final path = pathToSettings;
+    final existed = exists(path);
+    final settings = SettingsYaml.load(pathToSettings: path);
+    return _self = UnpubdSettings._(
+      settings,
+      // An installation of unpubd 0.2 has a database password and none of
+      // the settings this version added.
+      isUpgrade: existed &&
+          settings.validString('mongo_root_password') &&
+          !settings.validString('read_access'),
+    );
   }
 
-  @visibleForTesting
-  UnpubdSettings.loadFromSettings(this.settings, {required this.showWarnings});
+  /// Forgets the loaded settings, so that a test can load others.
+  static void reset() => _self = null;
 
   static const pubHostedUrlKey = 'PUB_HOSTED_URL';
 
   static UnpubdSettings? _self;
 
-  bool showWarnings;
+  final SettingsYaml settings;
 
-  late final SettingsYaml settings;
+  /// Whether these settings were written by unpubd 0.2 or earlier.
+  final bool isUpgrade;
 
-  /// Path to the unpubd unpubd.yaml file.
-  static late final String pathToSettings =
-      join(UnpubdPaths().pathToSettingsDir, 'unpubd.yaml');
+  static String get pathToSettings => UnpubdPaths().pathToSettings;
 
-  ///
-  late final String mongoHost =
-      settings.asString('mongo_host', defaultValue: 'localhost');
-
-  ///
-  late final String mongoPort =
-      settings.asString('mongo_port', defaultValue: '27017');
-
-  ///
-  late final String mongoDatabase =
+  /// The database unpubd 0.2 used, and this version keeps using.
+  String get mongoDatabase =>
       settings.asString('mongo_database', defaultValue: 'unpubd');
 
-  ///
-  String get mongoRootUsername =>
-      settings.asString('mongo_root_username', defaultValue: 'root');
-
-  String get unpubUrl => 'http://localhost:$unpubPort';
-
-  ///
-  set mongoRootUsername(String mongoRootUsername) =>
-      settings['mongo_root_username'] = mongoRootUsername;
-
-  ///
   String get mongoRootPassword => settings.asString('mongo_root_password');
+  set mongoRootPassword(String value) =>
+      settings['mongo_root_password'] = value;
 
-  ///
-  set mongoRootPassword(String mongoRootPassword) =>
-      settings['mongo_root_password'] = mongoRootPassword;
+  /// The tag of the `mongo` image. An installation of unpubd 0.2 stays on
+  /// the release it ran: MongoDB cannot skip a major release on upgrade.
+  String get mongoTag => settings.asString('mongo_tag',
+      defaultValue: isUpgrade ? legacyMongoTag : defaultMongoTag);
+  static const defaultMongoTag = '7';
+  static const legacyMongoTag = '5.0.13';
 
-  ///
+  /// The tag of the `ghcr.io/petrleocompel/unpubd` image.
+  String get imageTag => settings.asString('image_tag', defaultValue: 'latest');
+
+  /// The port of this machine the registry is reached on.
+  String get unpubPort => settings.asString('unpub_port', defaultValue: '4000');
+  set unpubPort(String value) => settings['unpub_port'] = value;
+
+  /// The address of this machine the port is opened on.
   String get unpubHost =>
       settings.asString('unpub_host', defaultValue: '0.0.0.0');
 
-  ///
-  set unpubHost(String mongoRootPassword) =>
-      settings['unpub_host'] = mongoRootPassword;
+  /// What clients call the registry, `server.publicUrl` of unpub.
+  String get publicUrl =>
+      settings.asString('public_url', defaultValue: localUrl);
+  set publicUrl(String value) => settings['public_url'] = value;
 
-  ///
-  String get unpubPort => settings.asString('unpub_port', defaultValue: '4000');
-  set unpubPort(String port) => settings['unpub_port'] = port;
+  /// The registry as seen from this machine.
+  String get localUrl => 'http://localhost:$unpubPort';
 
-  ///
-  String? get googleSecretName => settings.selectAsString('google_secret_name');
-  set googleSecretName(String? port) => settings['google_secret_name'] = port;
+  /// `public` or `authenticated`, `auth.readAccess` of unpub. unpubd 0.2
+  /// asked for a token on every request, so an upgrade stays private.
+  String get readAccess => settings.asString('read_access',
+      defaultValue: isUpgrade ? 'authenticated' : 'public');
+  set readAccess(String value) => settings['read_access'] = value;
 
-  ///
-  String? get googleSecretRefreshToken =>
-      settings.selectAsString('google_secret_refresh_token');
-  set googleSecretRefreshToken(String? port) =>
-      settings['google_secret_refresh_token'] = port;
+  String get adminEmail => settings.asString('admin_email');
+  set adminEmail(String value) => settings['admin_email'] = value;
 
-  ///
-  String? get googleServiceAccountJsonBase64 =>
-      settings.selectAsString('google_service_account_json_base64');
-  set googleServiceAccountJsonBase64(String? port) =>
-      settings['google_service_account_json_base64'] = port;
+  String get adminPassword => settings.asString('admin_password');
+  set adminPassword(String value) => settings['admin_password'] = value;
 
-  ///
-  String? get presharedAllowedTokens =>
-      settings.selectAsString('preshared_allowed_tokens');
-  set presharedAllowedTokens(String? port) =>
-      settings['preshared_allowed_tokens'] = port;
+  /// The variables of unpubd 0.2 a hand-edited `unpubd.yaml` may hold. The
+  /// image still understands them, see `legacy_env.dart`.
+  Map<String, String> get legacyVariables => {
+        for (final MapEntry(key: setting, value: variable) in const {
+          'preshared_allowed_tokens': 'PRESHARED_ALLOWED_TOKENS',
+          'preshared_upload_email': 'PRESHARED_UPLOAD_EMAIL',
+          'preshared_upload_tokens': 'PRESHARED_UPLOAD_TOKENS',
+        }.entries)
+          if (settings.validString(setting))
+            variable: settings.asString(setting),
+      };
 
-  ///
-  String? get presharedUploadEmail =>
-      settings.selectAsString('preshared_upload_email');
-  set presharedUploadEmail(String? port) =>
-      settings['preshared_upload_email'] = port;
-
-  ///
-  String? get presharedUploadTokens =>
-      settings.selectAsString('preshared_upload_tokens');
-  set presharedUploadTokens(String? port) =>
-      settings['preshared_upload_tokens'] = port;
-
-  void save() => settings.save();
+  Future<void> save() => settings.save();
 }
 
-///
-class RulesException implements Exception {
-  ///
-  RulesException(this.message);
-  String message;
-
-  @override
-  String toString() => message;
-}
-
-String generateRandomString(int len) {
-  final r = Random();
-  const _chars =
+/// A random password of [length] letters and digits.
+String generateRandomString(int length) {
+  final random = Random.secure();
+  const chars =
       'AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQqRrSsTtUuVvWwXxYyZz1234567890';
-  return List.generate(len, (index) => _chars[r.nextInt(_chars.length)]).join();
+  return List.generate(length, (_) => chars[random.nextInt(chars.length)])
+      .join();
 }

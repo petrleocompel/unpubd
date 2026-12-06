@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:args/command_runner.dart';
 import 'package:dcli/dcli.dart';
 
@@ -7,6 +5,7 @@ import '../unpubd_paths.dart';
 import '../unpubd_settings.dart';
 import '../version/version.g.dart';
 import 'config.dart';
+import 'installed.dart';
 import 'pull.dart';
 
 ///
@@ -21,49 +20,32 @@ class InstallCommand extends Command<void> {
   String get name => 'install';
 
   @override
-  void run() {
-    install();
-  }
-
-  ///
-  void install() {
-    if (!exists(UnpubdPaths().pathToSettingsDir)) {
-      createDir(UnpubdPaths().pathToSettingsDir, recursive: true);
-    }
-    UnpubdSettings.load();
-
+  Future<void> run() async {
     print(orange('Installing unpubd version: $packageVersion.'));
-    if (which('docker-compose').notfound) {
-      printerr('Please install docker-compose');
-      exit(1);
-    }
-
-    if (which('docker').notfound) {
-      printerr('Please install docker');
-      exit(1);
-    }
+    requireDocker();
 
     if (!exists(UnpubdPaths().pathToSettingsDir)) {
       createDir(UnpubdPaths().pathToSettingsDir, recursive: true);
     }
+    final s = UnpubdSettings.load();
 
-    ConfigCommand().config();
-
-    PullCommand.pull();
+    await ConfigCommand().config();
+    await PullCommand.pull();
 
     print(blue('''
-To start the unpubd server:
-  - Run 'unpubd up' to start unpubd in the foreground.
-  - Run 'unpubd up --detach' to start unpubd as a daemon.
-'''));
-    print(blue('''
-To access the unpub repository use unpub or funpub in place of dart/flutter pub.
-  - Use unpub for the Dart SDK
-  - Use funpub for the Flutter SDK.
 
-Alternatively you can create the PUB_HOSTED_URL environment variable and continue to use dart pub or flutter pub.
-'''));
+To start the registry:
+  - Run 'unpubd up' to start it in the foreground.
+  - Run 'unpubd up --detach' to start it in the background.
 
+Then log in on ${s.publicUrl} as ${s.adminEmail}, or create a token for
+'dart pub' and 'flutter pub':
+  unpubd admin create-token --email ${s.adminEmail} --name laptop
+  dart pub token add ${s.publicUrl}
+
+Use 'unpub' or 'funpub' in place of 'dart pub' and 'flutter pub' to resolve
+through the registry, or set the PUB_HOSTED_URL environment variable.
+'''));
     print(green('Install of unpubd complete.'));
   }
 }
